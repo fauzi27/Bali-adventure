@@ -14,5 +14,9 @@ android-tv-gecko/.gradle/
 android-tv-gecko/local.properties
 android-tv-gecko/app/build/
 android-tv-gecko/app/src/main/assets/www/
+android-tv-webview/.gradle/
+android-tv-webview/local.properties
+android-tv-webview/app/build/
+android-tv-webview/app/src/main/assets/www/
 *.apk
 public/sz-keliling-bali-web.zip

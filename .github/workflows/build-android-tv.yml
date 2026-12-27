@@ -2,6 +2,15 @@ name: Build APK Android TV (Mi TV Stick)
 
 on:
   workflow_dispatch:
+    inputs:
+      engine:
+        description: 'Mesin APK: webview (~1-2 MB, hemat RAM) atau geckoview (~100 MB, bawaan Firefox)'
+        required: true
+        type: choice
+        default: webview
+        options:
+          - webview
+          - geckoview
   push:
     paths:
       - 'src/**'
@@ -9,6 +18,7 @@ on:
       - 'index.html'
       - 'package.json'
       - 'vite.config.ts'
+      - 'android-tv-webview/**'
       - 'android-tv-gecko/**'
       - '.github/workflows/build-android-tv.yml'
 
@@ -23,7 +33,23 @@ jobs:
       - name: Checkout kode
         uses: actions/checkout@v7
 
-      - name: Build versi web (Vite) & salin ke aset GeckoView
+      - name: Tentukan target build (webview / geckoview)
+        shell: bash
+        run: |
+          set -euo pipefail
+          ENGINE="${{ inputs.engine || 'webview' }}"
+          if [ "$ENGINE" = "geckoview" ]; then
+            echo "ENGINE=geckoview" >> "$GITHUB_ENV"
+            echo "PROJ_DIR=android-tv-gecko" >> "$GITHUB_ENV"
+            echo "ARTIFACT_NAME=SZ-Keliling-Bali-Web-GeckoView-MiTV-APK" >> "$GITHUB_ENV"
+          else
+            echo "ENGINE=webview" >> "$GITHUB_ENV"
+            echo "PROJ_DIR=android-tv-webview" >> "$GITHUB_ENV"
+            echo "ARTIFACT_NAME=SZ-Keliling-Bali-WebView-Ringan-MiTV-APK" >> "$GITHUB_ENV"
+          fi
+          echo "Target build: $ENGINE"
+
+      - name: Build versi web (Vite) & salin ke aset APK
         shell: bash
         run: |
           set -euo pipefail
@@ -35,13 +61,14 @@ jobs:
             npm install --no-audit --no-fund --legacy-peer-deps
           fi
           npm run build
-          rm -rf android-tv-gecko/app/src/main/assets/www
-          mkdir -p android-tv-gecko/app/src/main/assets/www
-          cp -r dist/. android-tv-gecko/app/src/main/assets/www/
-          rm -f android-tv-gecko/app/src/main/assets/www/sz-keliling-bali-web.zip
-          ls -lh android-tv-gecko/app/src/main/assets/www/index.html
+          rm -rf "$PROJ_DIR/app/src/main/assets/www"
+          mkdir -p "$PROJ_DIR/app/src/main/assets/www"
+          cp -r dist/. "$PROJ_DIR/app/src/main/assets/www/"
+          rm -f "$PROJ_DIR/app/src/main/assets/www/sz-keliling-bali-web.zip"
+          ls -lh "$PROJ_DIR/app/src/main/assets/www/index.html"
 
-      - name: Pilih versi stabil GeckoView (armeabi-v7a) dari Mozilla Maven
+      - name: Pilih versi stabil GeckoView (hanya jika engine=geckoview)
+        if: env.ENGINE == 'geckoview'
         shell: bash
         run: |
           set -euo pipefail
@@ -137,17 +164,21 @@ jobs:
               -dname "CN=Android Debug,O=Android,C=US"
           fi
 
-      - name: Build APK Release GeckoView (kunci debug siap sideload)
+      - name: Build APK Release (kunci debug siap sideload)
         shell: bash
         run: |
           set -euo pipefail
-          echo "sdk.dir=$ANDROID_SDK_ROOT" > android-tv-gecko/local.properties
-          gradle -p android-tv-gecko assembleRelease -PgeckoVersion="$GECKO_VER" --no-daemon --console=plain
-          ls -lh android-tv-gecko/app/build/outputs/apk/release/app-release.apk
+          echo "sdk.dir=$ANDROID_SDK_ROOT" > "$PROJ_DIR/local.properties"
+          if [ "$ENGINE" = "geckoview" ]; then
+            gradle -p "$PROJ_DIR" assembleRelease -PgeckoVersion="$GECKO_VER" --no-daemon --console=plain
+          else
+            gradle -p "$PROJ_DIR" assembleRelease --no-daemon --console=plain
+          fi
+          ls -lh "$PROJ_DIR/app/build/outputs/apk/release/app-release.apk"
 
       - name: Upload file APK hasil build
         uses: actions/upload-artifact@v7
         with:
-          name: SZ-Keliling-Bali-Web-GeckoView-MiTV-APK
-          path: android-tv-gecko/app/build/outputs/apk/release/app-release.apk
+          name: ${{ env.ARTIFACT_NAME }}
+          path: ${{ env.PROJ_DIR }}/app/build/outputs/apk/release/app-release.apk
           retention-days: 30

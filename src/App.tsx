@@ -187,9 +187,15 @@ export default function App() {
               </div>
             )}
             {scr === 'error' && (
-              <div className="mt-[4cqh] max-w-[38ch] text-[14px] font-semibold">
-                <p>Grafis 3D tidak bisa dijalankan di browser ini. Buka lewat Chrome versi terbaru, lalu coba lagi.</p>
-                {errMsg && <p className="mt-2 font-mono text-[12px] text-cream/70 break-words">{errMsg}</p>}
+              <div className="mt-[4cqh] max-w-[40ch] text-[14px] font-semibold">
+                <p>Grafis 3D tidak bisa dijalankan di browser ini. Perbarui Android System WebView / Chrome, lalu coba lagi.</p>
+                {errMsg && <p className="mt-2 font-mono text-[12px] text-cream/75 break-words">{errMsg}</p>}
+                {(() => {
+                  const wv = new URLSearchParams(location.search).get('wv')
+                  const ua = navigator.userAgent.match(/Chrome\/[\d.]+/)?.[0]
+                  const info = [wv && `WebView: ${wv}`, ua].filter(Boolean).join(' • ')
+                  return info ? <p className="mt-1 font-mono text-[11px] text-cream/60 break-words">{info}</p> : null
+                })()}
                 <button autoFocus onClick={play} className="mt-3 h-11 rounded-full bg-gold px-6 font-extrabold text-ink focus-visible:ring-4 focus-visible:ring-cream">Coba lagi</button>
               </div>
             )}
