@@ -1,0 +1,19 @@
+{
+  "name": "SZ Keliling Bali",
+  "short_name": "SZ Bali",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#0d1c22",
+  "theme_color": "#0d1c22",
+  "lang": "id",
+  "icons": [
+    {
+      "src": "icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "name": "SZ Keliling Bali",
+  "description": "Game open world 3D menjelajahi seluruh Pulau Bali hingga Nusa Penida, Nusa Lembongan, Nusa Ceningan, dan Pulau Menjangan naik skuter, mobil, perahu, pesawat, dan jetpack.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
