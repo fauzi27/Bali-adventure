@@ -142,7 +142,7 @@ jobs:
         run: |
           set -euo pipefail
           echo "sdk.dir=$ANDROID_SDK_ROOT" > android-tv-gecko/local.properties
-          gradle -p android-tv-gecko assembleRelease -PgeckoVersion="$GECKO_VER" --no-daemon --stacktrace
+          gradle -p android-tv-gecko assembleRelease -PgeckoVersion="$GECKO_VER" --no-daemon --console=plain
           ls -lh android-tv-gecko/app/build/outputs/apk/release/app-release.apk
 
       - name: Upload file APK hasil build
