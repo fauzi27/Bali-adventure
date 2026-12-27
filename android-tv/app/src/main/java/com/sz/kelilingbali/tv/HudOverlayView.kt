@@ -30,6 +30,7 @@ class HudOverlayView(context: Context, private val engine: GameEngine) : View(co
     private val rect = RectF()
     private val dashEffect = DashPathEffect(floatArrayOf(8f, 6f), 0f)
     private val arrowPath = Path()
+    private val clipPath = Path()
 
     private var miniMapBmp: Bitmap? = null
     private var bannerBmp: Bitmap? = null
@@ -45,28 +46,34 @@ class HudOverlayView(context: Context, private val engine: GameEngine) : View(co
 
     /** Pra-gambar peta dasar Bali + Nusa Penida sekali saja agar mini-radar & layar peta super cepat */
     private fun buildBaseMapBitmap() {
-        val w = 480
-        val h = 360
-        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.RGB_565)
+        val w = 640
+        val h = 480
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
-        c.drawColor(Color.rgb(22, 92, 122))
+        c.drawColor(Color.rgb(20, 92, 124))
         val d = engine.data
         val cw = w.toFloat() / (d.gx - 1)
         val ch = h.toFloat() / (d.gz - 1)
-        val cellP = Paint()
+        val cellP = Paint(Paint.ANTI_ALIAS_FLAG)
         for (j in 0 until d.gz - 1) {
             for (i in 0 until d.gx - 1) {
                 val y = d.heights[j * d.gx + i]
-                if (y <= -0.15f) continue
+                if (y <= -0.15f) {
+                    if (y > -3.5f) {
+                        cellP.color = Color.rgb(66, 168, 194)
+                        c.drawRect(i * cw, j * ch, (i + 1) * cw + 1f, (j + 1) * ch + 1f, cellP)
+                    }
+                    continue
+                }
                 val mat = d.mats[j * d.gx + i].toInt() and 0xFF
                 cellP.color = when {
-                    mat == 5 -> Color.rgb(212, 200, 174)
-                    mat == 4 -> Color.rgb(122, 114, 102)
-                    mat == 1 || y < 1.8f -> Color.rgb(228, 206, 152)
-                    mat == 3 -> Color.rgb(126, 178, 72)
-                    else -> Color.rgb(82, 152, 68)
+                    mat == 5 -> Color.rgb(222, 210, 182)
+                    mat == 4 -> Color.rgb(128, 118, 104)
+                    mat == 1 || y < 1.8f -> Color.rgb(236, 214, 158)
+                    mat == 3 -> Color.rgb(132, 186, 72)
+                    else -> Color.rgb(88, 156, 70)
                 }
-                c.drawRect(i * cw, j * ch, (i + 1) * cw + 0.8f, (j + 1) * ch + 0.8f, cellP)
+                c.drawRect(i * cw, j * ch, (i + 1) * cw + 1f, (j + 1) * ch + 1f, cellP)
             }
         }
         fun mx(x: Float) = ((x - d.x0) / (d.x1 - d.x0)) * w
@@ -199,12 +206,17 @@ class HudOverlayView(context: Context, private val engine: GameEngine) : View(co
             val mw = h * 0.28f
             val mh = mw * (bmp.height.toFloat() / bmp.width)
             rect.set(pad, pad, pad + mw, pad + mh)
-            pFill.color = Color.argb(220, 12, 28, 36)
-            c.drawRoundRect(rect, 12f, 12f, pFill)
+            pFill.color = Color.argb(225, 12, 28, 36)
+            c.drawRoundRect(rect, 18f, 18f, pFill)
+            c.save()
+            clipPath.reset()
+            clipPath.addRoundRect(rect, 18f, 18f, Path.Direction.CW)
+            c.clipPath(clipPath)
             c.drawBitmap(bmp, null, rect, null)
-            pStroke.color = Color.argb(210, 255, 246, 226)
+            c.restore()
+            pStroke.color = Color.argb(230, 255, 246, 226)
             pStroke.strokeWidth = 3f
-            c.drawRoundRect(rect, 12f, 12f, pStroke)
+            c.drawRoundRect(rect, 18f, 18f, pStroke)
 
             val rx = { x: Float -> pad + ((x - d.x0) / (d.x1 - d.x0)) * mw }
             val rz = { z: Float -> pad + ((z - d.z0) / (d.z1 - d.z0)) * mh }
@@ -370,12 +382,19 @@ class HudOverlayView(context: Context, private val engine: GameEngine) : View(co
             val rx = { x: Float -> mx0 + ((x - d.x0) / (d.x1 - d.x0)) * mw }
             val rz = { z: Float -> my0 + ((z - d.z0) / (d.z1 - d.z0)) * mh }
 
-            // Label pulau
-            pText.color = Color.rgb(255, 248, 226)
-            pText.textSize = 16f
+            // Label pulau dengan garis tepi gelap agar jelas di atas peta TV
+            pText.textSize = 18f
             pText.textAlign = Paint.Align.CENTER
+            pStroke.color = Color.argb(220, 10, 24, 34)
+            pStroke.strokeWidth = 5f
+            pStroke.textSize = 18f
+            pStroke.textAlign = Paint.Align.CENTER
+            pStroke.typeface = Typeface.DEFAULT_BOLD
+            pText.color = Color.rgb(255, 248, 226)
             for (lb in d.labels) {
-                c.drawText(lb.name, rx(lb.x), rz(lb.z), pText)
+                val lx = rx(lb.x); val lz = rz(lb.z)
+                c.drawText(lb.name, lx, lz, pStroke)
+                c.drawText(lb.name, lx, lz, pText)
             }
 
             val list = engine.filteredMapPlaces()
