@@ -10,5 +10,9 @@ coverage/
 android-tv/.gradle/
 android-tv/local.properties
 android-tv/app/build/
+android-tv-gecko/.gradle/
+android-tv-gecko/local.properties
+android-tv-gecko/app/build/
+android-tv-gecko/app/src/main/assets/www/
 *.apk
 public/sz-keliling-bali-web.zip

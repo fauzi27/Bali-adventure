@@ -4,7 +4,12 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - 'android-tv/**'
+      - 'src/**'
+      - 'public/**'
+      - 'index.html'
+      - 'package.json'
+      - 'vite.config.ts'
+      - 'android-tv-gecko/**'
       - '.github/workflows/build-android-tv.yml'
 
 permissions:
@@ -18,13 +23,61 @@ jobs:
       - name: Checkout kode
         uses: actions/checkout@v7
 
+      - name: Build versi web (Vite) & salin ke aset GeckoView
+        shell: bash
+        run: |
+          set -euo pipefail
+          node -v
+          npm -v
+          if [ -f package-lock.json ]; then
+            npm ci --no-audit --no-fund
+          else
+            npm install --no-audit --no-fund
+          fi
+          npm run build
+          rm -rf android-tv-gecko/app/src/main/assets/www
+          mkdir -p android-tv-gecko/app/src/main/assets/www
+          cp -r dist/. android-tv-gecko/app/src/main/assets/www/
+          rm -f android-tv-gecko/app/src/main/assets/www/sz-keliling-bali-web.zip
+          ls -lh android-tv-gecko/app/src/main/assets/www/index.html
+
+      - name: Pilih versi stabil GeckoView (armeabi-v7a) dari Mozilla Maven
+        shell: bash
+        run: |
+          set -euo pipefail
+          META_URL="https://maven.mozilla.org/maven2/org/mozilla/geckoview/geckoview-armeabi-v7a/maven-metadata.xml"
+          META_XML="$(curl -fsSL "$META_URL")"
+          GECKO_VER="$(python3 -c '
+          import re, sys
+          xml = sys.stdin.read()
+          versions = re.findall(r"<version>([^<]+)</version>", xml)
+          stable = [v.strip() for v in versions if re.fullmatch(r"\d+\.\d+\.\d+", v.strip())]
+          def major(v):
+              return int(v.split(".", 1)[0])
+          def key(v):
+              return tuple(int(p) for p in v.split("."))
+          preferred = [v for v in stable if 134 <= major(v) <= 138]
+          fallback = [v for v in stable if 128 <= major(v) < 145]
+          pick = max(preferred, key=key) if preferred else (max(fallback, key=key) if fallback else (max(stable, key=key) if stable else ""))
+          if not pick:
+              m = re.search(r"<release>([^<]+)</release>", xml)
+              pick = m.group(1).strip() if m else ""
+          print(pick)
+          ' <<< "$META_XML")"
+          if [ -z "$GECKO_VER" ]; then
+            echo "Gagal menemukan versi geckoview-armeabi-v7a dari maven-metadata.xml" >&2
+            exit 1
+          fi
+          echo "Menggunakan geckoview-armeabi-v7a:$GECKO_VER"
+          echo "GECKO_VER=$GECKO_VER" >> "$GITHUB_ENV"
+
       - name: Setup Java 17
         uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Siapkan Android SDK 34 & Build-Tools (tanpa action pihak ketiga)
+      - name: Siapkan Android SDK 35 & Build-Tools (tanpa action pihak ketiga)
         shell: bash
         run: |
           set -euo pipefail
@@ -62,7 +115,7 @@ jobs:
           yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses > /dev/null 2>&1 || true
           set -o pipefail
 
-          "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platforms;android-34" "build-tools;34.0.0"
+          "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platforms;android-35" "build-tools;34.0.0"
 
       - name: Siapkan Gradle 8.7 & Debug Keystore
         shell: bash
@@ -84,16 +137,17 @@ jobs:
               -dname "CN=Android Debug,O=Android,C=US"
           fi
 
-      - name: Build APK Release (kunci debug siap sideload)
+      - name: Build APK Release GeckoView (kunci debug siap sideload)
         shell: bash
         run: |
           set -euo pipefail
-          echo "sdk.dir=$ANDROID_SDK_ROOT" > android-tv/local.properties
-          gradle -p android-tv assembleRelease --no-daemon --stacktrace
+          echo "sdk.dir=$ANDROID_SDK_ROOT" > android-tv-gecko/local.properties
+          gradle -p android-tv-gecko assembleRelease -PgeckoVersion="$GECKO_VER" --no-daemon --stacktrace
+          ls -lh android-tv-gecko/app/build/outputs/apk/release/app-release.apk
 
       - name: Upload file APK hasil build
         uses: actions/upload-artifact@v7
         with:
-          name: SZ-Keliling-Bali-MiTV-Stick-APK
-          path: android-tv/app/build/outputs/apk/release/app-release.apk
+          name: SZ-Keliling-Bali-Web-GeckoView-MiTV-APK
+          path: android-tv-gecko/app/build/outputs/apk/release/app-release.apk
           retention-days: 30

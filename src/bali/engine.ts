@@ -238,7 +238,9 @@ export class Game {
         return false
       }
     })()
-    const defaultQ: Quality = (navigator.hardwareConcurrency || 8) <= 4 ? 0 : 1
+    const isTv = new URLSearchParams(location.search).get('tv') === '1'
+    const lowMem = ((navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8) <= 2
+    const defaultQ: Quality = isTv || lowMem || (navigator.hardwareConcurrency || 8) <= 4 ? 0 : 1
     let rawSave: string | null = null
     try { rawSave = localStorage.getItem(SAVE) } catch { /* penyimpanan tidak tersedia */ }
     const saved = parseSave(rawSave, new Set(PLACES.map((p) => p.id)), 0, defaultQ)
@@ -252,7 +254,7 @@ export class Game {
     if (saved.lastX !== null && saved.lastZ !== null) {
       this.savedPos = { x: saved.lastX, z: saved.lastZ, yaw: saved.lastYaw }
     }
-    this.r = new THREE.WebGLRenderer({ canvas: this.cv, antialias: !this.isSoftwareGl, powerPreference: 'high-performance' })
+    this.r = new THREE.WebGLRenderer({ canvas: this.cv, antialias: !this.isSoftwareGl && !isTv, powerPreference: 'high-performance' })
     this.r.toneMapping = THREE.ACESFilmicToneMapping
     this.r.toneMappingExposure = 1.0
     this.r.shadowMap.enabled = !this.isSoftwareGl

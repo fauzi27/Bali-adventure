@@ -105,15 +105,38 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey)
   }, [scr, play])
 
-  const open = (o: 'map' | 'menu') => {
+  const open = useCallback((o: 'map' | 'menu') => {
     game.current?.pause()
     setOver(o)
-  }
-  const close = () => {
+  }, [])
+  const close = useCallback(() => {
     setOver(null)
     game.current?.sfx.unlock()
     game.current?.start()
-  }
+  }, [])
+
+  // Kontrol remote Android TV (D-Pad, OK, Back, Menu) & keyboard untuk buka/tutup jeda/peta
+  useEffect(() => {
+    if (scr !== 'play') return
+    const onKey = (e: KeyboardEvent) => {
+      const k = e.key
+      if (k === 'Escape' || k === 'GoBack' || k === 'BrowserBack') {
+        e.preventDefault()
+        if (over) close()
+        else open('menu')
+      } else if (k === 'ContextMenu' || k === 'p' || k === 'P') {
+        e.preventDefault()
+        if (over === 'menu') close()
+        else open('menu')
+      } else if (k === 'Tab') {
+        e.preventDefault()
+        if (over === 'map') close()
+        else open('map')
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [scr, over, open, close])
 
   const style = st.turned ? { width: st.h, height: st.w, left: st.w, top: 0, transform: 'rotate(90deg)', transformOrigin: 'top left' } : { width: st.w, height: st.h, left: 0, top: 0 }
   const g = game.current
@@ -149,7 +172,7 @@ export default function App() {
               Jelajahi {PLACES.length} destinasi seluruh Pulau Bali hingga Nusa Penida, Lembongan, Ceningan &amp; Pulau Menjangan. Naik skuter, mobil, perahu, hingga pesawat!
             </p>
             {scr === 'title' && (
-              <button data-start="true" onClick={play} className="mt-[5cqh] flex h-[clamp(48px,15cqh,68px)] w-fit items-center gap-3 rounded-full bg-gold pr-8 pl-6 text-[clamp(16px,5cqh,22px)] font-extrabold text-ink shadow-xl shadow-black/30 active:scale-[.97]">
+              <button data-start="true" autoFocus onClick={play} className="mt-[5cqh] flex h-[clamp(48px,15cqh,68px)] w-fit items-center gap-3 rounded-full bg-gold pr-8 pl-6 text-[clamp(16px,5cqh,22px)] font-extrabold text-ink shadow-xl shadow-black/30 focus-visible:ring-4 focus-visible:ring-cream active:scale-[.97]">
                 <Play size={24} fill="currentColor" /> {g ? 'Lanjutkan' : 'Mulai jalan-jalan'}
               </button>
             )}
@@ -182,7 +205,7 @@ function Menu({ game, hud, onClose, onTitle }: { game: Game; hud: Hud; onClose: 
     <div className="absolute inset-0 flex items-center justify-center gap-[5cqw] bg-ink/85 px-[6cqw]">
       <div className="flex w-[300px] flex-col gap-3">
         <h2 className="font-display text-[28px] leading-none font-bold">Jeda</h2>
-        <button onClick={onClose} className="h-12 rounded-xl bg-gold text-[16px] font-extrabold text-ink active:brightness-110">Lanjut bermain</button>
+        <button autoFocus onClick={onClose} className="h-12 rounded-xl bg-gold text-[16px] font-extrabold text-ink focus-visible:ring-4 focus-visible:ring-cream active:brightness-110">Lanjut bermain</button>
         <div>
           <p className="mb-1.5 text-[13px] font-bold text-cream/80">Kualitas grafis</p>
           <div className="flex overflow-hidden rounded-xl border-2 border-cream/30">
@@ -234,6 +257,7 @@ function Menu({ game, hud, onClose, onTitle }: { game: Game; hud: Hud; onClose: 
           ['Jetpack', 'Ambil di Pantai Kuta, isi ulang di SPBU seluruh Bali & Nusa'],
           ['Tujuan', 'Buka peta, zoom/cari 68 tempat seluruh Bali & Nusa, lalu tekan Arahkan GPS'],
           ['Keyboard', 'WASD, E naik/turun, Spasi lompat/naik pesawat, F menukik, J jetpack, C kamera'],
+          ['Remote TV', 'D-Pad jalan/setir, OK naik/turun kendaraan, Back/P jeda, Tab peta'],
         ].map(([a, b]) => (
           <div key={a} className="contents">
             <dt className="font-bold text-gold">{a}</dt>
