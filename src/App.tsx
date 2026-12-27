@@ -44,6 +44,7 @@ export default function App() {
   const [prog, setProg] = useState({ p: 0, s: '' })
   const [hud, setHud] = useState<Hud | null>(null)
   const [over, setOver] = useState<'map' | 'menu' | null>(null)
+  const [errMsg, setErrMsg] = useState('')
   const cv = useRef<HTMLCanvasElement>(null)
   const game = useRef<Game | null>(null)
 
@@ -77,6 +78,7 @@ export default function App() {
     } catch (e) {
       console.error(e)
       game.current = null
+      setErrMsg(e instanceof Error ? e.message : String(e))
       setScr('error')
     }
   }, [])
@@ -185,9 +187,10 @@ export default function App() {
               </div>
             )}
             {scr === 'error' && (
-              <div className="mt-[4cqh] max-w-[36ch] text-[14px] font-semibold">
+              <div className="mt-[4cqh] max-w-[38ch] text-[14px] font-semibold">
                 <p>Grafis 3D tidak bisa dijalankan di browser ini. Buka lewat Chrome versi terbaru, lalu coba lagi.</p>
-                <button onClick={play} className="mt-3 h-11 rounded-full bg-gold px-6 font-extrabold text-ink">Coba lagi</button>
+                {errMsg && <p className="mt-2 font-mono text-[12px] text-cream/70 break-words">{errMsg}</p>}
+                <button autoFocus onClick={play} className="mt-3 h-11 rounded-full bg-gold px-6 font-extrabold text-ink focus-visible:ring-4 focus-visible:ring-cream">Coba lagi</button>
               </div>
             )}
           </div>

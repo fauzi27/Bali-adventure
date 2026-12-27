@@ -155,12 +155,14 @@ export function buildSky(scene: THREE.Scene) {
 }
 
 export const seaU = { t: { value: 0 }, fogC: { value: new THREE.Color() }, fogN: { value: 200 }, fogF: { value: 1200 }, sunI: { value: 1 } }
-export function buildSea(scene: THREE.Scene) {
+export function buildSea(scene: THREE.Scene, isWebGL2 = true) {
   // tekstur kedalaman dari grid medan
   const data = new Uint8Array(NX * NZ)
   for (let i = 0; i < data.length; i++) data[i] = Math.max(0, Math.min(255, (H[i] + 13) * 17))
-  const dt = new THREE.DataTexture(data, NX, NZ, THREE.RedFormat)
+  const dt = new THREE.DataTexture(data, NX, NZ, isWebGL2 ? THREE.RedFormat : THREE.LuminanceFormat)
   dt.magFilter = dt.minFilter = THREE.LinearFilter
+  dt.wrapS = dt.wrapT = THREE.ClampToEdgeWrapping
+  dt.generateMipmaps = false
   dt.unpackAlignment = 1
   dt.needsUpdate = true
   const mat = new THREE.ShaderMaterial({

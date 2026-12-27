@@ -125,8 +125,9 @@ export class Game {
   cam = new THREE.PerspectiveCamera(60, 2, 0.25, 9000)
   private hemi = new THREE.HemisphereLight('#cfe6ff', '#6d6a4a', 0.7)
   private sun = new THREE.DirectionalLight('#fff', 3)
-  private pmrem!: THREE.PMREMGenerator
+  private pmrem: THREE.PMREMGenerator | null = null
   private envRT: THREE.WebGLRenderTarget | null = null
+  private isWebGL2 = true
   private envScene = new THREE.Scene()
   private envKey = -1
   sky!: THREE.Mesh
@@ -226,21 +227,25 @@ export class Game {
       await new Promise((f) => setTimeout(f, 24))
     }
     await tick(0.04, 'Membentuk garis pantai seluruh Bali')
-    this.isSoftwareGl = (() => {
+    const probeInfo = (() => {
       try {
-        const probe = document.createElement('canvas').getContext('webgl2')
-        if (!probe) return true
+        const probeCanvas = document.createElement('canvas')
+        const gl2 = probeCanvas.getContext('webgl2')
+        const probe = gl2 || probeCanvas.getContext('webgl') || (probeCanvas.getContext('experimental-webgl') as WebGLRenderingContext | null)
+        if (!probe) return { software: true, webgl2: false }
         const ext = probe.getExtension('WEBGL_debug_renderer_info')
         const gpu = String(probe.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : probe.RENDERER))
         probe.getExtension('WEBGL_lose_context')?.loseContext()
-        return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu)
+        return { software: /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu), webgl2: Boolean(gl2) }
       } catch {
-        return false
+        return { software: false, webgl2: false }
       }
     })()
+    this.isSoftwareGl = probeInfo.software
+    this.isWebGL2 = probeInfo.webgl2
     const isTv = new URLSearchParams(location.search).get('tv') === '1'
     const lowMem = ((navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8) <= 2
-    const defaultQ: Quality = isTv || lowMem || (navigator.hardwareConcurrency || 8) <= 4 ? 0 : 1
+    const defaultQ: Quality = isTv || lowMem || !this.isWebGL2 || (navigator.hardwareConcurrency || 8) <= 4 ? 0 : 1
     let rawSave: string | null = null
     try { rawSave = localStorage.getItem(SAVE) } catch { /* penyimpanan tidak tersedia */ }
     const saved = parseSave(rawSave, new Set(PLACES.map((p) => p.id)), 0, defaultQ)
@@ -254,12 +259,32 @@ export class Game {
     if (saved.lastX !== null && saved.lastZ !== null) {
       this.savedPos = { x: saved.lastX, z: saved.lastZ, yaw: saved.lastYaw }
     }
-    this.r = new THREE.WebGLRenderer({ canvas: this.cv, antialias: !this.isSoftwareGl && !isTv, powerPreference: 'high-performance' })
+    const rendererOpts: THREE.WebGLRendererParameters = {
+      canvas: this.cv,
+      antialias: !this.isSoftwareGl && !isTv && this.isWebGL2,
+      powerPreference: 'high-performance',
+    }
+    if (this.isWebGL2) {
+      try {
+        this.r = new THREE.WebGLRenderer(rendererOpts)
+      } catch {
+        this.isWebGL2 = false
+        this.r = new THREE.WebGL1Renderer({ ...rendererOpts, antialias: false })
+      }
+    } else {
+      this.r = new THREE.WebGL1Renderer(rendererOpts)
+    }
     this.r.toneMapping = THREE.ACESFilmicToneMapping
     this.r.toneMappingExposure = 1.0
-    this.r.shadowMap.enabled = !this.isSoftwareGl
+    this.r.shadowMap.enabled = !this.isSoftwareGl && this.isWebGL2
     this.r.shadowMap.type = THREE.PCFShadowMap
-    this.pmrem = new THREE.PMREMGenerator(this.r)
+    if (this.isWebGL2) {
+      try {
+        this.pmrem = new THREE.PMREMGenerator(this.r)
+      } catch {
+        this.pmrem = null
+      }
+    }
     buildMap()
 
     await tick(0.18, 'Menghampar sawah, tebing, dan pasir')
@@ -267,7 +292,7 @@ export class Game {
     buildTerrain(s)
     buildFarLand(s)
     this.sky = buildSky(s)
-    buildSea(s)
+    buildSea(s, this.isWebGL2)
     this.envScene.add(new THREE.Mesh(this.sky.geometry, this.sky.material))
     s.add(this.hemi, this.sun, this.sun.target)
     s.fog = new THREE.Fog('#cfe2ee', 200, 1200)
@@ -1108,7 +1133,7 @@ export class Game {
     this.last = performance.now()
     const scheduleNext = () => {
       if (!this.on) return
-      if (this.isSoftwareGl && this.r) {
+      if (this.isSoftwareGl && this.isWebGL2 && this.r) {
         const gl = this.r.getContext() as WebGL2RenderingContext
         const sync = gl.fenceSync?.(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
         gl.flush()
@@ -2028,12 +2053,13 @@ export class Game {
     const key = Math.floor(this.time * 48)
     if (key !== this.envKey) {
       this.envKey = key
-      const old = this.envRT
-      this.envRT = this.pmrem.fromScene(this.envScene, 0, 0.1, 100)
-      this.scene.environment = this.envRT.texture
-      old?.dispose()
+      if (this.pmrem) {
+        const old = this.envRT
+        this.envRT = this.pmrem.fromScene(this.envScene, 0, 0.1, 100)
+        this.scene.environment = this.envRT.texture
+        old?.dispose()
+      }
     }
-    this.scene.environmentIntensity = lerp(0.52, 0.5, n)
     this.r.toneMappingExposure = lerp(1.02 + ss * 0.12, 1.3, n)
   }
 
