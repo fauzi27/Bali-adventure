@@ -1,5 +1,6 @@
 package com.sz.kelilingbali.tv
 
+import android.content.Context
 import android.opengl.GLES20
 import android.util.Log
 import java.nio.ByteBuffer
@@ -257,6 +258,19 @@ class GlMesh(data: FloatArray) {
         GLES20.glVertexAttribPointer(aPos, 3, GLES20.GL_FLOAT, false, stride, buffer)
         GLES20.glEnableVertexAttribArray(aPos)
         GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, vertexCount)
+    }
+
+    companion object {
+        /** Muat model biner .szm hasil export langsung dari Three.js web (header uint32 LE + float32 LE interleaved 11 float/vert) */
+        fun loadFromAssets(context: Context, assetPath: String): GlMesh {
+            val bytes = context.assets.open(assetPath).use { it.readBytes() }
+            val bb = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
+            val vertCount = bb.int
+            val floatCount = vertCount * 11
+            val floats = FloatArray(floatCount)
+            bb.asFloatBuffer().get(floats)
+            return GlMesh(floats)
+        }
     }
 }
 

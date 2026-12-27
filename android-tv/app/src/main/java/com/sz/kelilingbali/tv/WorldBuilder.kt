@@ -324,15 +324,6 @@ object WorldBuilder {
                     // Tanjung kapur T-Rex Nusa Penida berlapis
                     mProps.cylinder(p.x - 16f, y - 16f, p.z + 38f, 24f, 13f, 30f, 8, 0xDCD3BE)
                     mProps.cylinder(p.x - 26f, y - 18f, p.z + 58f, 15f, 8f, 24f, 8, 0xE5DDCB)
-                    bale(p.x, y, p.z, 10f, 7f)
-                    penjor(p.x - 8f, y, p.z - 5f)
-                    penjor(p.x + 8f, y, p.z - 5f)
-                }
-                p.cat == "pura" || p.id == "goagiriputri" -> {
-                    candiBentar(p.x, y, p.z, if (p.id == "besakih" || p.id == "lempuyang") 1.4f else 1.05f)
-                    meru(p.x, y, p.z - 14f, if (p.id == "ulundanu" || p.id == "besakih") 5 else 3)
-                    penjor(p.x - 10f, y, p.z + 8f)
-                    penjor(p.x + 10f, y, p.z + 8f)
                 }
                 p.id == "padangbai" || p.id == "gilimanuk" || p.id == "toyapakeh" || p.id == "sampalan" || p.id == "jungutbatu" -> {
                     mProps.box(p.x, max(0.8f, y) + 0.6f, p.z, 22f, 1.4f, 9f, 0x7C4A2D)
@@ -340,17 +331,12 @@ object WorldBuilder {
                     mProps.box(p.x, max(0.8f, y) + 2.6f, p.z, 7.5f, 3.2f, 5.2f, 0x0EA5E9)
                 }
                 p.id == "miekopies" || p.id == "lovina" -> {
-                    bale(p.x, y, p.z, 13f, 8.5f)
                     mProps.box(p.x, y + 2.2f, p.z + 4.6f, 11f, 0.35f, 2.2f, 0xF59E0B)
                 }
                 p.id == "negara" || p.id == "kuta" || p.id == "sanur" || p.id == "singaraja" -> {
-                    bale(p.x, y, p.z, 10f, 7f)
                     spbu(p.x + 28f, max(0.2f, data.terrainAt(p.x + 28f, p.z + 12f)), p.z + 12f)
                 }
-                else -> {
-                    bale(p.x, y, p.z, 8.5f, 6.5f)
-                    if (idx % 2 == 0) penjor(p.x + 9f, y, p.z + 5f)
-                }
+                // Pura, meru, bale, penjor, dan jukung memakai model 3D asli (.szm) dari versi web!
             }
 
             // Rumpun pohon kelapa berpelepah melengkung di sekitar setiap destinasi

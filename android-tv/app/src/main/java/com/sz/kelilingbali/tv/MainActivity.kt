@@ -51,7 +51,7 @@ class MainActivity : Activity() {
             setEGLContextClientVersion(2)
             // Konfigurasi RGB 565 / 888 ringan tanpa MSAA untuk performa Mali-450
             setEGLConfigChooser(8, 8, 8, 0, 16, 0)
-            val renderer = BaliRenderer(engine) {
+            val renderer = BaliRenderer(this@MainActivity, engine) {
                 mainHandler.post { hudView.invalidate() }
             }
             setRenderer(renderer)
